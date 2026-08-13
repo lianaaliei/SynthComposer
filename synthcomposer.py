@@ -42,3 +42,47 @@ from PIL import Image
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+SR = 44100  # sample rate
+
+
+# ---------------------------------------------------------------------------
+# Music theory
+# ---------------------------------------------------------------------------
+NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
+
+def note_freq(name, octave):
+    """A4 = 440Hz reference."""
+    semitone = NOTE_NAMES.index(name)
+    n = (octave - 4) * 12 + (semitone - 9)  # semitones from A4
+    return 440.0 * (2 ** (n / 12))
+
+SCALES = {
+    'aeolian':  [0,2,3,5,7,8,10],   # natural minor
+    'dorian':   [0,2,3,5,7,9,10],
+    'major':    [0,2,4,5,7,9,11],
+    'pent_min': [0,3,5,7,10],
+}
+
+CHORD_TYPES = {
+    'min': [0,3,7], 'maj': [0,4,7], 'dim': [0,3,6],
+}
+
+# Roman-numeral-ish progressions in a minor key (scale degree, chord type)
+PROGRESSIONS = [
+    [(0,'min'),(5,'maj'),(2,'maj'),(4,'min')],   # i - VI - III - v  (aeolian degrees 0-indexed)
+    [(0,'min'),(3,'min'),(5,'maj'),(2,'maj')],   # i - iv - VI - III
+    [(0,'min'),(2,'maj'),(3,'min'),(4,'min')],   # i - III - iv - v
+]
+
+
+def scale_freqs(root_name, root_octave, scale, span_octaves=3):
+    intervals = SCALES[scale]
+    freqs = []
+    for o in range(span_octaves):
+        for iv in intervals:
+            semis = iv
+            base = note_freq(root_name, root_octave + o)
+            freqs.append(base * (2 ** (semis/12)))
+    return freqs
+
