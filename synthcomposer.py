@@ -86,3 +86,49 @@ def scale_freqs(root_name, root_octave, scale, span_octaves=3):
             freqs.append(base * (2 ** (semis/12)))
     return freqs
 
+
+def chord_freqs(root_name, root_octave, degree, chord_type, scale):
+    intervals = SCALES[scale]
+    n = len(intervals)
+    deg_semi = intervals[degree % n] + 12*(degree // n)
+    root_f = note_freq(root_name, root_octave) * (2 ** (deg_semi/12))
+    return [root_f * (2 ** (iv/12)) for iv in CHORD_TYPES[chord_type]]
+
+
+# ---------------------------------------------------------------------------
+# Oscillators
+# ---------------------------------------------------------------------------
+def t_axis(duration):
+    return np.linspace(0, duration, int(SR*duration), endpoint=False)
+
+def sine(freq, duration, phase=0.0):
+    return np.sin(2*np.pi*freq*t_axis(duration) + phase)
+
+def saw(freq, duration):
+    t = t_axis(duration)
+    return 2 * (t*freq - np.floor(0.5 + t*freq))
+
+def square(freq, duration, duty=0.5):
+    t = t_axis(duration)
+    frac = (t*freq) % 1.0
+    return np.where(frac < duty, 1.0, -1.0)
+
+def triangle(freq, duration):
+    return 2*np.abs(saw(freq, duration)) - 1
+
+
+# ---------------------------------------------------------------------------
+# Envelopes & filters
+# ---------------------------------------------------------------------------
+def adsr(n_samples, attack=0.01, decay=0.1, sustain=0.7, release=0.2):
+    a = max(1,int(attack*SR)); d = max(1,int(decay*SR)); r = max(1,int(release*SR))
+    s = max(0, n_samples - a - d - r)
+    env = np.concatenate([
+        np.linspace(0,1,a),
+        np.linspace(1,sustain,d),
+        np.full(s, sustain),
+        np.linspace(sustain,0,r),
+    ])
+    if len(env) < n_samples:
+        env = np.pad(env, (0, n_samples-len(env)))
+    return env[:n_samples]
