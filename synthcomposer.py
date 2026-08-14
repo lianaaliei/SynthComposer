@@ -132,3 +132,53 @@ def adsr(n_samples, attack=0.01, decay=0.1, sustain=0.7, release=0.2):
     if len(env) < n_samples:
         env = np.pad(env, (0, n_samples-len(env)))
     return env[:n_samples]
+
+def one_pole_lowpass(sig, cutoff_hz):
+    alpha = 1 - math.exp(-2*math.pi*cutoff_hz/SR)
+    out = np.zeros_like(sig)
+    acc = 0.0
+    for i in range(len(sig)):
+        acc += alpha*(sig[i]-acc)
+        out[i] = acc
+    return out
+
+def fast_lowpass(sig, cutoff_hz, passes=1):
+    """Vectorized approx via cumulative exponential moving average using
+    numpy's convolve for speed (equivalent-ish smoothing for drum noise)."""
+    alpha = 1 - math.exp(-2*math.pi*cutoff_hz/SR)
+    win = max(1, int(1/alpha) // 8 + 1)
+    kernel = np.ones(win)/win
+    out = sig
+    for _ in range(passes):
+        out = np.convolve(out, kernel, mode='same')
+    return out
+
+def highpass_via_diff(sig):
+    return np.diff(sig, prepend=sig[0])
+
+def multitap_delay(sig, taps):
+    """taps: list of (delay_seconds, gain). Simple additive echo/reverb."""
+    out = sig.copy()
+    for delay_s, gain in taps:
+        n = int(delay_s*SR)
+        delayed = np.zeros_like(sig)
+        if n < len(sig):
+            delayed[n:] = sig[:-n] if n>0 else sig
+        out = out + delayed*gain
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Instruments
+# ---------------------------------------------------------------------------
+def karplus_strong(freq, duration, decay=0.996, brightness=0.5):
+    n = int(SR/freq)
+    n = max(n, 2)
+    buf = np.random.uniform(-1,1,n)
+    n_samples = int(SR*duration)
+    out = np.zeros(n_samples)
+    for i in range(n_samples):
+        out[i] = buf[i % n]
+        avg = brightness*buf[i%n] + (1-brightness)*buf[(i+1)%n]
+        buf[i % n] = avg * decay
+    return out
