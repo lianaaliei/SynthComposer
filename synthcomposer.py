@@ -317,3 +317,37 @@ def save_wav(signal, path):
         f.setsampwidth(2)
         f.setframerate(SR)
         f.writeframes(pcm.tobytes())
+
+def save_waveform_png(signal, path, width=1200, height=220):
+    n = len(signal)
+    step = max(1, n//width)
+    trimmed = signal[:step*width].reshape(width, step)
+    mins = trimmed.min(axis=1); maxs = trimmed.max(axis=1)
+    img = Image.new('RGB', (width,height), (10,12,20))
+    px = img.load()
+    mid = height//2
+    for x in range(width):
+        y0 = int(mid - maxs[x]*mid*0.9)
+        y1 = int(mid - mins[x]*mid*0.9)
+        for y in range(min(y0,y1), max(y0,y1)+1):
+            if 0<=y<height:
+                px[x,y] = (126,249,255)
+    img.save(path)
+
+def save_spectrogram_png(signal, path, n_fft=1024, hop=256, width=1000, height=400):
+    """From-scratch STFT spectrogram (numpy FFT only, no scipy/librosa)."""
+    window = 0.5 - 0.5*np.cos(2*np.pi*np.arange(n_fft)/n_fft)  # Hann window
+    n_frames = 1 + (len(signal)-n_fft)//hop
+    n_frames = max(1, min(n_frames, width*4))
+    spec = np.zeros((n_fft//2, n_frames))
+    for i in range(n_frames):
+        start = i*hop
+        frame = signal[start:start+n_fft]
+        if len(frame) < n_fft:
+            frame = np.pad(frame,(0,n_fft-len(frame)))
+        windowed = frame*window
+        mag = np.abs(np.fft.rfft(windowed))[:n_fft//2]
+        spec[:,i] = mag
+    spec_db = 20*np.log10(spec+1e-6)
+    spec_db = np.clip(spec_db, -60, 40)
+    spec_db = (spec_db+60)/100
