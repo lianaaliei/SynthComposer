@@ -268,3 +268,52 @@ def compose(seed=None, bpm=96, bars=16, root='A', scale='aeolian'):
         if bar % 4 == 3:
             for k in range(4):
                 place(snare_drum(duration=0.1)*0.7, bar_t0+3*beat_dur + k*beat_dur/4, mix)
+
+    # chords (pad) + bass, one chord per bar cycling through progression
+    for bar in range(bars):
+        bar_t0 = bar*bar_dur
+        degree, ctype = progression[bar % len(progression)]
+        freqs = chord_freqs(root, 3, degree, ctype, scale)
+        pad = pad_voice([f*2 for f in freqs], bar_dur*1.05)
+        place(pad*0.35, bar_t0, mix)
+        bass = bass_voice(freqs[0]/2, beat_dur*3.9)
+        place(bass*0.55, bar_t0, mix)
+        bass2 = bass_voice(freqs[0]/2, beat_dur*0.9)
+        place(bass2*0.4, bar_t0+beat_dur*3, mix)
+
+    # melody: scale-constrained random walk, syncopated rhythm, skip some bars for space
+    idx = len(melody_scale)//2
+    for bar in range(bars):
+        if bar < 2:
+            continue  # let the groove establish first
+        bar_t0 = bar*bar_dur
+        n_notes = np.random.choice([3,4,5,6])
+        beat_positions = sorted(np.random.choice(
+            np.arange(0,8), size=n_notes, replace=False))
+        for bp in beat_positions:
+            step = np.random.choice([-2,-1,-1,1,1,2,0])
+            idx = int(np.clip(idx+step, 0, len(melody_scale)-1))
+            freq = melody_scale[idx]
+            note_dur = beat_dur*np.random.choice([0.4,0.5,0.9])
+            note = pluck_voice(freq*2, note_dur)
+            place(note*0.5, bar_t0 + bp*beat_dur/2, mix)
+
+    # master effects: gentle delay/reverb + soft limiter
+    mix = multitap_delay(mix, [(beat_dur*0.75, 0.22), (beat_dur*1.5, 0.12), (beat_dur*2.25, 0.06)])
+    peak = np.max(np.abs(mix)) + 1e-9
+    mix = mix / peak * 0.92
+    mix = np.tanh(mix*1.15)  # soft saturation limiter
+    return mix, {'progression': progression, 'bpm': bpm, 'bars': bars, 'root': root, 'scale': scale}
+
+
+# ---------------------------------------------------------------------------
+# Output
+# ---------------------------------------------------------------------------
+def save_wav(signal, path):
+    signal = np.clip(signal, -1, 1)
+    pcm = (signal*32767).astype(np.int16)
+    with wave.open(path, 'w') as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(SR)
+        f.writeframes(pcm.tobytes())
