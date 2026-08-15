@@ -182,3 +182,43 @@ def karplus_strong(freq, duration, decay=0.996, brightness=0.5):
         avg = brightness*buf[i%n] + (1-brightness)*buf[(i+1)%n]
         buf[i % n] = avg * decay
     return out
+
+def pad_voice(freqs, duration, detune=0.006):
+    n_samples = int(SR*duration)
+    sig = np.zeros(n_samples)
+    for f in freqs:
+        for d in (-detune, 0, detune):
+            sig[:len(sine(f*(1+d), duration))] += 0.18*sine(f*(1+d), duration)
+    env = adsr(n_samples, attack=0.6, decay=0.4, sustain=0.75, release=1.0)
+    return sig[:n_samples]*env
+
+def bass_voice(freq, duration):
+    n_samples = int(SR*duration)
+    sig = 0.7*saw(freq, duration) + 0.3*sine(freq, duration)
+    sig = sig[:n_samples]
+    env = adsr(n_samples, attack=0.005, decay=0.08, sustain=0.6, release=0.08)
+    return sig*env
+
+def pluck_voice(freq, duration):
+    sig = karplus_strong(freq, duration, decay=0.995, brightness=0.45)
+    env = adsr(len(sig), attack=0.002, decay=0.05, sustain=0.35, release=duration*0.5)
+    return sig*env
+
+def kick_drum(duration=0.35):
+    n = int(SR*duration)
+    t = np.linspace(0,duration,n,endpoint=False)
+    freq_env = 150*np.exp(-t*28) + 42
+    phase = 2*np.pi*np.cumsum(freq_env)/SR
+    tone = np.sin(phase)
+    click = np.random.uniform(-1,1,n)*np.exp(-t*400)*0.3
+    amp_env = np.exp(-t*9)
+    return (tone*amp_env + click)
+
+def snare_drum(duration=0.2):
+    n = int(SR*duration)
+    t = np.linspace(0,duration,n,endpoint=False)
+    noise = np.random.uniform(-1,1,n)
+    noise = fast_lowpass(noise, 4500, passes=1) - fast_lowpass(noise,900,passes=1)*0.4
+    tone = 0.35*np.sin(2*np.pi*190*t)
+    env = np.exp(-t*22)
+    return (noise*0.8 + tone)*env
