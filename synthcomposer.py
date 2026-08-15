@@ -222,3 +222,49 @@ def snare_drum(duration=0.2):
     tone = 0.35*np.sin(2*np.pi*190*t)
     env = np.exp(-t*22)
     return (noise*0.8 + tone)*env
+
+def hihat(duration=0.09, open_=False):
+    n = int(SR*duration)
+    t = np.linspace(0,duration,n,endpoint=False)
+    noise = np.random.uniform(-1,1,n)
+    noise = highpass_via_diff(noise)
+    decay_rate = 10 if open_ else 45
+    env = np.exp(-t*decay_rate)
+    return noise*env*0.5
+
+
+# ---------------------------------------------------------------------------
+# Composer
+# ---------------------------------------------------------------------------
+def compose(seed=None, bpm=96, bars=16, root='A', scale='aeolian'):
+    if seed is not None:
+        np.random.seed(seed)
+    beat_dur = 60/bpm
+    bar_dur = beat_dur*4
+    total_samples = int(SR*bar_dur*bars) + SR*2
+    mix = np.zeros(total_samples)
+
+    progression = PROGRESSIONS[np.random.randint(len(PROGRESSIONS))]
+    melody_scale = scale_freqs(root, 4, scale, span_octaves=2)
+
+    def place(signal, start_time, track):
+        start = int(start_time*SR)
+        end = min(start+len(signal), len(track))
+        if end > start:
+            track[start:end] += signal[:end-start]
+
+    # drum pattern (4 on the floor kick + backbeat snare + 8th hihats), with
+    # a fill on the last bar of every 4
+    for bar in range(bars):
+        bar_t0 = bar*bar_dur
+        for beat in range(4):
+            place(kick_drum(), bar_t0+beat*beat_dur, mix)
+        place(snare_drum(), bar_t0+beat_dur, mix)
+        place(snare_drum(), bar_t0+3*beat_dur, mix)
+        n_hats = 8
+        for h in range(n_hats):
+            openhat = (h == n_hats-1) and (bar % 4 == 3)
+            place(hihat(open_=openhat)*0.6, bar_t0 + h*beat_dur/2, mix)
+        if bar % 4 == 3:
+            for k in range(4):
+                place(snare_drum(duration=0.1)*0.7, bar_t0+3*beat_dur + k*beat_dur/4, mix)
