@@ -351,3 +351,47 @@ def save_spectrogram_png(signal, path, n_fft=1024, hop=256, width=1000, height=4
     spec_db = 20*np.log10(spec+1e-6)
     spec_db = np.clip(spec_db, -60, 40)
     spec_db = (spec_db+60)/100
+
+    fig, ax = plt.subplots(figsize=(width/100,height/100), dpi=100)
+    fig.patch.set_facecolor('#0a0c14')
+    ax.set_facecolor('#0a0c14')
+    ax.imshow(spec_db, aspect='auto', origin='lower', cmap='magma',
+              extent=[0, len(signal)/SR, 0, SR/2/1000])
+    ax.set_xlabel('time (s)', color='white')
+    ax.set_ylabel('freq (kHz)', color='white')
+    ax.set_title('Spectrogram (hand-written STFT)', color='white')
+    ax.tick_params(colors='white')
+    for s in ax.spines.values(): s.set_color('#333a4d')
+    fig.tight_layout()
+    fig.savefig(path, facecolor='#0a0c14')
+    plt.close(fig)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="SynthComposer — from-scratch synth + algorithmic composer")
+    parser.add_argument("--out", default="song")
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--bpm", type=int, default=96)
+    parser.add_argument("--bars", type=int, default=16)
+    args = parser.parse_args()
+
+    print("Composing...")
+    mix, info = compose(seed=args.seed, bpm=args.bpm, bars=args.bars)
+    dur = len(mix)/SR
+    print(f"  key: {info['root']} {info['scale']}, bpm={info['bpm']}, bars={info['bars']}, duration={dur:.1f}s")
+
+    wav_path = f"{args.out}.wav"
+    save_wav(mix, wav_path)
+    print(f"Saved {wav_path}")
+
+    wave_png = f"{args.out}_waveform.png"
+    save_waveform_png(mix, wave_png)
+    print(f"Saved {wave_png}")
+
+    spec_png = f"{args.out}_spectrogram.png"
+    save_spectrogram_png(mix, spec_png)
+    print(f"Saved {spec_png}")
+
+
+if __name__ == "__main__":
+    main()
