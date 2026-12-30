@@ -368,7 +368,7 @@ def save_spectrogram_png(signal, path, n_fft=1024, hop=256, width=1000, height=4
 
 
 def main():
-    parser = argparse.ArgumentParser(description="SynthComposer — from-scratch synth + algorithmic composer")
+    parser = argparse.ArgumentParser(description="SynthComposer · from-scratch synth + algorithmic composer")
     parser.add_argument("--out", default="song")
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--bpm", type=int, default=96)
